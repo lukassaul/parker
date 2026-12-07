@@ -18,12 +18,30 @@ import re
 import sys
 from pathlib import Path
 
+import time
+
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 from .config import DATA_DIR, PRODUCTS, SPDF_ROOT
 
 _session = requests.Session()
 _session.headers["User-Agent"] = "parker-psp-analysis/0.1"
+_session.mount("https://", HTTPAdapter(max_retries=Retry(
+    total=6, backoff_factor=2, status_forcelist=(429, 500, 502, 503, 504))))
+
+
+def _retry(fn, *args, tries=5, **kw):
+    for i in range(tries):
+        try:
+            return fn(*args, **kw)
+        except (requests.ConnectionError, requests.Timeout, requests.exceptions.ChunkedEncodingError) as e:
+            if i == tries - 1:
+                raise
+            wait = 5 * 2 ** i
+            print(f"    network error ({e.__class__.__name__}), retry in {wait}s", file=sys.stderr)
+            time.sleep(wait)
 
 
 def _listing(url: str) -> list[str]:
@@ -45,7 +63,11 @@ def remote_files(product: str, start: dt.date, end: dt.date) -> list[tuple[str, 
     out = []
     for year in range(start.year, end.year + 1):
         url = f"{SPDF_ROOT}/{spec['path']}/{year}/"
-        names = _listing(url)
+        try:
+            names = _retry(_listing, url)
+        except Exception as e:
+            print(f"  [{product}] listing failed for {url}: {e}", file=sys.stderr)
+            continue
         if not names:
             print(f"  [{product}] nothing at {url}  (try --probe)", file=sys.stderr)
             continue
@@ -77,6 +99,7 @@ def fetch(url: str, dest: Path) -> None:
 
 
 def download(products, start, end, data_dir=DATA_DIR, dry_run=False):
+    failed = 0
     for p in products:
         files = remote_files(p, start, end)
         print(f"[{p}] {len(files)} files")
@@ -93,9 +116,12 @@ def download(products, start, end, data_dir=DATA_DIR, dry_run=False):
             print(f"  {name}")
             if not dry_run:
                 try:
-                    fetch(url, dest)
+                    _retry(fetch, url, dest)
                 except Exception as e:  # keep going; rerun to retry
+                    failed += 1
                     print(f"    FAILED: {e}", file=sys.stderr)
+    if failed:
+        print(f"{failed} files failed; re-run the same command to retry.", file=sys.stderr)
 
 
 def probe():
