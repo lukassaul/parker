@@ -5,10 +5,10 @@ each date, and skips files already on disk. Re-running resumes.
 
 Examples
 --------
-    python -m parker.download --start 2021-04-24 --end 2021-05-04
-    python -m parker.download -p mag_1min qtn spe_pad spi_mom --start 2018-10-01 --end 2025-12-31
-    python -m parker.download -p mag_full --start 2021-04-28 --end 2021-04-30
-    python -m parker.download --probe          # list what SPDF actually has
+    python3 -m parker.download --start 2021-04-24 --end 2021-05-04
+    python3 -m parker.download -p mag_1min qtn spe_pad spi_mom --start 2018-10-01 --end 2025-12-31
+    python3 -m parker.download -p mag_full --start 2021-04-28 --end 2021-04-30
+    python3 -m parker.download --probe          # list what SPDF actually has
 """
 from __future__ import annotations
 
