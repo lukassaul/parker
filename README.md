@@ -92,10 +92,20 @@ python3 -m parker.quicklook 2021-04-28T09:00 2021-04-28T12:00     # -> figures/q
 
 B RTN, PSD / $\sigma_m$ / DOP spectrograms with $f_{ci}$ overlaid, strahl pitch-angle spectrogram, $n_e$ and $V_R$.
 
+## Anomaly scoring
+
+```bash
+python3 -m parker.anomaly tables/E08 --describe                 # coverage + feature percentiles
+python3 -m parker.anomaly tables/E08 --top 25 --quicklook 10    # scores, top events, plots
+```
+
+Each feature is modelled given context ($r$, $V_R$, $n r^2$, $T_p$, $\theta_{BR}$, polarity, $B r^2$, $\beta_p$, $M_A$)
+with quantile gradient boosting, cross-fitted over 6 h blocks so residuals are out-of-sample:
+$z_k = (y_k - q_{50}) / \tfrac12(q_{84} - q_{16})$. Scores: `z_max`, robust Mahalanobis `mahal`,
+`iforest`, rolling-correlation breaks `corr_*`, combined `rank_score`. Output CSV has every $z_k$.
+
 ## Next
 
-- `parker/anomaly.py`: expected-value models given context (quantile regression / GBM) → $z$ residuals;
-  robust Mahalanobis + isolation forest; rolling-correlation breaks; hold-out by encounter
 - anomaly-triggered superposed epochs
 - instrument flags: SPAN-E heat-shield blockage, roll maneuvers, MAG range changes
 - SCM / DFB wave spectra for the whistler band
