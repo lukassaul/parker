@@ -53,10 +53,49 @@ spi = io.load_spi("2021-04-28", "2021-04-30")
 pad = io.load_spe_pad("2021-04-28", "2021-04-30")
 ```
 
-## Planned
+## Feature table (agnostic anomaly search)
 
-- `parker/events.py`: HCS candidates from sustained B_R reversals, strahl-sense check
-  (anti-sunward strahl on both sides = true HCS; flipped = switchback)
-- `parker/spectra.py`: sliding Welch PSDs, inertial slope, break frequency, δB/B
-- `parker/epoch.py`: superposed-epoch stacking (median/IQR), random-epoch control,
-  radial binning/normalization
+One row per window (default 10 min, 5 min step). Days run independently.
+
+```bash
+python3 -m parker.build --start 2021-04-24 --end 2021-05-04 --out tables/E08 --jobs 8
+```
+
+Writes `tables/E08.parquet` (about 70 scalar columns) and `tables/E08_spectra.npz`
+(binned trace PSD, $\sigma_m$, DOP per window on a fixed 0.02–100 Hz log grid).
+Full-rate MAG takes about 1 min per day per core. Falls back to `mag_4sa` / `mag_1min` when full rate is missing
+(`fs` and `mag_product` columns record which was used).
+
+| group | columns |
+|---|---|
+| context | `r_AU VR VT VN n_p T_p n_e T_e n_e_r2 B B_r2 BR_over_B theta_BR polarity frac_BR_reversed beta_p beta_e V_A M_A` |
+| turbulence | `dB_over_B compressibility B_coherence alpha_inertial alpha_kinetic f_break f_break_over_fci kurt_{0.1,1,10,60}s` |
+| waves | `sigma_peak sigma_peak_b f_sigma_peak_over_fci dop_at_peak theta_kB_at_peak ion_band_power_frac wave_occupancy wave_sign_b` |
+| strahl | `strahl_S_* strahl_contrast_* counterstream_* strahl_hw_* strahl_hw_dlnE` at 100/300/600/1000 eV |
+| halo | `halo_slope halo_perp_500eV sunward_deficit_300eV` |
+| instrument | `fs mag_product mag_valid_frac spe_n spe_valid_pa_frac_*` |
+
+`*_b` columns are multiplied by sign(B_R), i.e. handedness about the mean field.
+Wave band is 0.3–30 $f_{ci}$ in the spacecraft frame; `wave_occupancy` is the fraction of 30 s
+sub-windows with $|\sigma_m| > 0.8$ and DOP > 0.7 there.
+
+```python
+from parker.build import load_table
+df, spectra = load_table("tables/E08")
+```
+
+## Quick look
+
+```bash
+python3 -m parker.quicklook 2021-04-28T09:00 2021-04-28T12:00     # -> figures/ql_*.png
+```
+
+B RTN, PSD / $\sigma_m$ / DOP spectrograms with $f_{ci}$ overlaid, strahl pitch-angle spectrogram, $n_e$ and $V_R$.
+
+## Next
+
+- `parker/anomaly.py`: expected-value models given context (quantile regression / GBM) → $z$ residuals;
+  robust Mahalanobis + isolation forest; rolling-correlation breaks; hold-out by encounter
+- anomaly-triggered superposed epochs
+- instrument flags: SPAN-E heat-shield blockage, roll maneuvers, MAG range changes
+- SCM / DFB wave spectra for the whistler band

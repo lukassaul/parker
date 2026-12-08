@@ -4,3 +4,5 @@ scipy
 matplotlib
 cdflib>=1.0
 requests
+pyarrow
+scikit-learn

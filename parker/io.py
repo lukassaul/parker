@@ -118,5 +118,5 @@ def radial_distance(index, start=None, end=None, data_dir=DATA_DIR) -> pd.Series
     start = start or index[0]
     end = end or index[-1]
     r = load_spi(start, end, data_dir)["r"].dropna()
-    x = r.index.asi8
-    return pd.Series(np.interp(index.asi8, x, r.values), index=index, name="r")
+    x = r.index.as_unit("ns").asi8
+    return pd.Series(np.interp(pd.DatetimeIndex(index).as_unit("ns").asi8, x, r.values), index=index, name="r")
